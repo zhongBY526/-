@@ -1,8 +1,10 @@
 package com.intern.backed.chat;
 
+import com.intern.backed.auth.UserContext;
 import com.intern.backed.common.TraceIdFilter;
 import com.intern.backed.config.DeepSeekSteamAssaistent;
 import com.intern.backed.dto.ChatRequest;
+import com.intern.backed.session.ChatSessionService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -25,8 +27,11 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping("/api/chat")
 public class DeepseekStreamChat {
     private final DeepSeekSteamAssaistent deepSeekSteamAssaistent;
-    public DeepseekStreamChat(DeepSeekSteamAssaistent deepSeekSteamAssaistent) {
+    private final ChatSessionService sessionService;
+    public DeepseekStreamChat(DeepSeekSteamAssaistent deepSeekSteamAssaistent,
+                              ChatSessionService sessionService) {
         this.deepSeekSteamAssaistent = deepSeekSteamAssaistent;
+        this.sessionService = sessionService;
     }
     @PostMapping(value = "/stream", produces = "text/event-stream")
     public SseEmitter streamChat(@Valid @RequestBody ChatRequest request, HttpServletResponse response,
@@ -43,6 +48,14 @@ public class DeepseekStreamChat {
                         ? UUID.randomUUID().toString()
                         : request.conversationId().trim();
                 String memoryId = userId + ":" + conversationId;
+                Long sessionId = request.sessionId();
+                if (sessionId != null) {
+                    // 带会话时以会话的 memoryId 为准，历史恢复后续聊才能接上同一上下文
+                    memoryId = sessionService.get(UserContext.currentUser(), sessionId).memoryId();
+                    sessionService.recordUserMessage(UserContext.currentUser(), sessionId,
+                            request.message(), traceId);
+                }
+                StringBuilder answer = new StringBuilder();
                 log.info("chat start, traceId={}, memoryId={}, style={}, messageLength={}",
                         traceId, memoryId, request.style(), request.message().length());
                 long startedAt = System.nanoTime();
@@ -80,6 +93,7 @@ public class DeepseekStreamChat {
                             if (finished.get()) {
                                 return;
                             }
+                            answer.append(delta);
                             if (firstTokenMs.compareAndSet(-1,
                                     (System.nanoTime() - startedAt) / 1_000_000)) {
                                 log.info("chat first token, traceId={}, firstTokenMs={}",
@@ -124,6 +138,13 @@ public class DeepseekStreamChat {
                                         .data(done, MediaType.APPLICATION_JSON));
                             } catch (IOException | IllegalStateException e) {
                                 log.info("SSE done send stopped: {}", e.toString());
+                            }
+                            if (sessionId != null) {
+                                sessionService.recordAssistantMessage(sessionId, answer.toString(), null,
+                                        traceId,
+                                        usage == null ? 0 : usage.inputTokenCount(),
+                                        usage == null ? 0 : usage.outputTokenCount(),
+                                        (System.nanoTime() - startedAt) / 1_000_000);
                             }
                             if (finished.compareAndSet(false, true)) {
                                 emitter.complete();

@@ -36,7 +36,7 @@ import static org.bsc.langgraph4j.action.AsyncNodeAction.node_async;
  */
 @Slf4j
 @Component
-public class DocWorkflow {
+public class DocWorkflow implements DocWorkflowEngine {
     private final HybridRetrievalService retrievalService;
     private final OpenAiChatModel jsonChatModel;
     private final OpenAiChatModel workflowChatModel;
@@ -77,6 +77,7 @@ public class DocWorkflow {
         this.graph = workflow.compile();
     }
 
+    @Override
     public DocWorkflowState run(String question, List<Long> kbIds) {
         return graph.invoke(Map.of(DocWorkflowState.QUESTION, question, DocWorkflowState.KB_IDS, kbIds),
                 RunnableConfig.builder().build()).orElseThrow();
@@ -114,7 +115,6 @@ public class DocWorkflow {
         return Map.of(DocWorkflowState.INTENT, intent, DocWorkflowState.KEYWORDS, keywords,
                 DocWorkflowState.STEPS, state.appendStep("classify", status, "意图=" + intent));
     }
-
     /** 节点 2：混合检索（复用 RAG 的向量+关键字+RRF+rerank 链路） */
     private Map<String, Object> retrieve(DocWorkflowState state) {
         try {
@@ -138,7 +138,6 @@ public class DocWorkflow {
                     DocWorkflowState.STEPS, state.appendStep("retrieve", "error", e.getMessage()));
         }
     }
-
     /** 节点 3：生成。DRAFT 起草公文 / QA 依据资料回答；空上下文确定性拒答；模型失败降级文案 */
     private Map<String, Object> generate(DocWorkflowState state) {
         if (state.context().isBlank()) {
@@ -205,7 +204,6 @@ public class DocWorkflow {
                 DocWorkflowState.STEPS, state.appendStep("stats", ok ? "ok" : "fallback",
                         "KbStatsTool " + (ok ? "查询成功" : "查询失败已兜底")));
     }
-
     /** 工具分支 2：闲聊/时间（HTTP 工具，失败降级答复） */
     private Map<String, Object> chat(DocWorkflowState state) {
         Map<String, Object> time = httpTimeTool.now();

@@ -5,8 +5,10 @@ const routes = [
     { path: '/kb', component: () => import('@/views/KbManageView.vue'), meta: { auth: true } },
     { path: '/kb/chat', component: () => import('@/views/KbChatView.vue'), meta: { auth: true } },
     { path: '/workflow', component: () => import('@/views/WorkflowView.vue'), meta: { auth: true } },
-    // 旧页面保留，不强制登录
-    { path: '/chat', component: () => import('@/views/ChatViews.vue') },
+    { path: '/history', component: () => import('@/views/HistoryView.vue'), meta: { auth: true } },
+    { path: '/templates', component: () => import('@/views/TemplateView.vue'), meta: { auth: true } },
+    // 旧页面保留；W6 起统一要求登录（会话与消息需要归属用户）
+    { path: '/chat', component: () => import('@/views/ChatViews.vue'), meta: { auth: true } },
     { path: '/extract', component: () => import('@/views/ExtractView.vue') },
 ]
 

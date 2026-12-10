@@ -31,6 +31,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.bsc.langgraph4j.GraphDefinition.END;
 import static org.bsc.langgraph4j.GraphDefinition.START;
@@ -45,6 +46,7 @@ public class RagWorkflow {
     private final OpenAiChatModel jsonChatModel;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final int maxRetry;
+    private final double sufficientScore;
     private final CompiledGraph<RagState> graph;
     private final Executor ragChatExecutor;
 
@@ -52,12 +54,14 @@ public class RagWorkflow {
                        @Qualifier("openAiStreamingChatModel") StreamingChatModel chatModel,
                        @Qualifier("openAiJsonChatModel") OpenAiChatModel jsonChatModel,
                        @Value("${rag.retry.max}") int maxRetry,
+                       @Value("${rag.retrieval.sufficient-score:0.5}") double sufficientScore,
                        @Qualifier("ragChatExecutor") Executor ragChatExecutor) throws GraphStateException {
         this.ragChatExecutor = ragChatExecutor;
         this.retrievalService = retrievalService;
         this.chatModel = chatModel;
         this.jsonChatModel = jsonChatModel;
         this.maxRetry = maxRetry;
+        this.sufficientScore = sufficientScore;
         var workflow = new StateGraph<>(RagState.SCHEMA, RagState::new);
         workflow.addNode("retrieve", node_async(this::retrieve));
         workflow.addNode("evaluate", node_async(this::evaluate));
@@ -77,13 +81,17 @@ public class RagWorkflow {
         this.graph = workflow.compile();
     }
 
-    public void chatStream(String question, List<Long> kbIds, SseEmitter emitter) {
+    public void chatStream(String question, List<Long> kbIds, SseEmitter emitter,
+                           Consumer<RagResult> onDone) {
         ragChatExecutor.execute(() -> {
             try {
-                graph.invoke(
+                RagState result = graph.invoke(
                                 Map.of(RagState.QUESTION, question, RagState.KB_IDS, kbIds),
                                 RunnableConfig.builder().addMetadata("sse", emitter).build())
                         .orElseThrow();
+                if (onDone != null) {
+                    onDone.accept(new RagResult(result.answer(), result.sources(), result.retryCount()));
+                }
                 emitter.send(SseEmitter.event().name("done").data(Map.of(), MediaType.APPLICATION_JSON));
                 emitter.complete();
             } catch (Exception e) {
@@ -126,6 +134,19 @@ private Map<String, Object> evaluate(RagState state) {
     if (state.context().isBlank()) {
         return Map.of(RagState.SUFFICIENT, false);
     }
+    // 精排分是 cross-encoder 给出的相关度概率，判别力远强于让小模型读一遍资料再表态。
+    // 实测相关段落 0.94~0.9995、无关段落 0.00004~0.22，阈值门控既稳定又省一次模型调用。
+    double topRerank = state.chunks().stream()
+            .filter(c -> "rerank".equals(c.get("score_type")))
+            .mapToDouble(c -> ((Number) c.get("score")).doubleValue())
+            .max().orElse(-1);
+    if (topRerank >= 0) {
+        boolean sufficient = topRerank >= sufficientScore;
+        log.info("evaluate 精排门控: topRerank={}, 阈值={}, sufficient={}",
+                topRerank, sufficientScore, sufficient);
+        return Map.of(RagState.SUFFICIENT, sufficient);
+    }
+    // 未启用精排时退回模型判断
     String prompt = """
                 判断下面的资料是否足以回答用户问题。只输出 JSON：{"sufficient": true} 或 {"sufficient": false}
                 用户问题：%s
@@ -186,13 +207,13 @@ private Map<String, Object> generate(RagState state, RunnableConfig config) {
     }
 
     // 重试耗尽仍判资料不足：用拒答导向 prompt，只允许说明缺口，不允许用模型自身知识作答
+    // 充分性已由 evaluate 的确定性门控判定，充分分支的 prompt 只保留单一任务：
+    // 小模型（3B）会被「资料不足时说明…」这类条件从句带偏，实测只回 8 个 token 的「资料充足」。
     String prompt = state.sufficient() ? """
-                你是企业知识库问答助手。请根据下面的编号资料回答用户问题。
-                要求：
-                1. 只依据资料回答，在相关句子末尾用 [n] 标注引用的资料编号。
-                2. 资料不足时明确说明"知识库资料不足"，不要编造。
-                3. 使用中文回答。
-                用户问题：%s
+                用完整的中文句子回答下面的问题，答案要包含问题问到的全部要点。
+                答案只能来自编号资料；写完每个要点后，在该句末尾用 [n] 标注它来自哪条资料。
+                不要只输出编号、数字或单个词；不要复述这些要求；不要评价资料是否充足。
+                问题：%s
                 编号资料：
                 %s
                 """.formatted(state.question(), state.context())

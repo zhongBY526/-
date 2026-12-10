@@ -1,65 +1,57 @@
 package com.intern.backed.kb;
 
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.intern.backed.entity.KnowledgeBaseEntity;
+import com.intern.backed.mapper.KnowledgeBaseMapper;
 import org.springframework.stereotype.Repository;
 
-import java.sql.PreparedStatement;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
-// 知识库的仓库类,使用jdbc操作数据库
+
 @Repository
 public class KbRepository {
-    private static final RowMapper<KnowledgeBase> MAPPER = (rs, i) -> new KnowledgeBase(
-            rs.getLong("id"),
-            rs.getString("name"),
-            rs.getString("description"),
-            rs.getLong("owner_id"),
-            rs.getString("department"),
-            rs.getString("visibility"),
-            rs.getTimestamp("created_at").toLocalDateTime());
-    private final JdbcTemplate jdbc;
-    public KbRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    private final KnowledgeBaseMapper mapper;
+
+    public KbRepository(KnowledgeBaseMapper mapper) {
+        this.mapper = mapper;
     }
-    // 查询所有知识库,按id排序
+
     public List<KnowledgeBase> findAll() {
-        return jdbc.query("SELECT * FROM knowledge_base ORDER BY id", MAPPER);
+        return mapper.selectList(Wrappers.<KnowledgeBaseEntity>lambdaQuery()
+                        .orderByAsc(KnowledgeBaseEntity::getId))
+                .stream().map(KbRepository::toDomain).toList();
     }
-    // 根据id查询知识库,如果不存在则返回空
+
     public Optional<KnowledgeBase> findById(long id) {
-        return jdbc.query("SELECT * FROM knowledge_base WHERE id = ?", MAPPER, id)
-                .stream().findFirst();
+        return Optional.ofNullable(mapper.selectById(id)).map(KbRepository::toDomain);
     }
-    // 插入新知识库,返回插入记录的id
+
     public long insert(String name, String description, long ownerId, String department, String visibility) {
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(
-                    "INSERT INTO knowledge_base(name, description, owner_id, department, visibility) VALUES (?, ?, ?, ?, ?)",
-                    // PG 驱动对 RETURN_GENERATED_KEYS 会返回整行，getKey() 遇多列抛异常，须显式指定主键列
-                    new String[]{"id"});
-            ps.setString(1, name);
-            ps.setString(2, description);
-            ps.setLong(3, ownerId);
-            ps.setString(4, department);
-            ps.setString(5, visibility);
-            return ps;
-        }, keyHolder);
-        return Objects.requireNonNull(keyHolder.getKey()).longValue();
+        KnowledgeBaseEntity entity = new KnowledgeBaseEntity();
+        entity.setName(name);
+        entity.setDescription(description);
+        entity.setOwnerId(ownerId);
+        entity.setDepartment(department);
+        entity.setVisibility(visibility);
+        mapper.insert(entity);
+        return entity.getId();
     }
-    // 更新知识库信息
-    // 更新知识库信息,更新name、description、visibility字段,根据id定位
 
     public void update(long id, String name, String description, String visibility) {
-        jdbc.update("UPDATE knowledge_base SET name = ?, description = ?, visibility = ? WHERE id = ?",
-                name, description, visibility, id);
+        KnowledgeBaseEntity entity = new KnowledgeBaseEntity();
+        entity.setId(id);
+        entity.setName(name);
+        entity.setDescription(description);
+        entity.setVisibility(visibility);
+        mapper.updateById(entity);
     }
-    // 根据id删除知识库
+
     public void deleteById(long id) {
-        jdbc.update("DELETE FROM knowledge_base WHERE id = ?", id);
+        mapper.deleteById(id);
+    }
+
+    private static KnowledgeBase toDomain(KnowledgeBaseEntity e) {
+        return new KnowledgeBase(e.getId(), e.getName(), e.getDescription(), e.getOwnerId(),
+                e.getDepartment(), e.getVisibility(), e.getCreatedAt());
     }
 }

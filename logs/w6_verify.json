@@ -1,0 +1,156 @@
+{
+  "passed": 30,
+  "total": 30,
+  "results": [
+    {
+      "item": "① 应用 .env 无外部模型 API Key",
+      "pass": true,
+      "detail": "未发现外部模型 Key"
+    },
+    {
+      "item": "② vLLM /v1/models 可见私有模型",
+      "pass": true,
+      "detail": "models=['Qwen2.5-3B-Instruct-AWQ'], owned_by=['vllm']"
+    },
+    {
+      "item": "② vLLM 流式输出正常",
+      "pass": true,
+      "detail": "收到 3 个 SSE 分片，首片 245ms"
+    },
+    {
+      "item": "私有 Rerank 排序正确",
+      "pass": true,
+      "detail": "top1 index=0 score=0.9997；全部=[(0, 0.9997), (1, 0.2258), (2, 0.0)]"
+    },
+    {
+      "item": "未登录访问被拦截",
+      "pass": true,
+      "detail": "HTTP 401, traceId=658e6317-8e90-463e-abd5-21077d3cb4d6"
+    },
+    {
+      "item": "登录签发 JWT",
+      "pass": true,
+      "detail": "HTTP 200, token 段数=3"
+    },
+    {
+      "item": "伪令牌被拒",
+      "pass": true,
+      "detail": "HTTP 401"
+    },
+    {
+      "item": "③ 创建任务立即返回 RUNNING",
+      "pass": true,
+      "detail": "taskId=7, status=RUNNING"
+    },
+    {
+      "item": "③ 工作流端到端跑通",
+      "pass": true,
+      "detail": "status=PENDING_CONFIRM, intent=DRAFT, steps=['difyWorkflow', 'formatCheckFallback'], error=None"
+    },
+    {
+      "item": "③ 结果落库（草稿+引用+格式报告）",
+      "pass": true,
+      "detail": "draft 503 字, sources 2079 字, formatReport 752 字"
+    },
+    {
+      "item": "④ 异常可复现可定位（未确认导出 409 + traceId）",
+      "pass": true,
+      "detail": "HTTP 409, message=当前状态 PENDING_CONFIRM 不允许导出（需先人工确认 CONFIRMED）, traceId=239b4fb9-bf0b-4f8f-9688-c2c2ee5d7694"
+    },
+    {
+      "item": "人工确认通过",
+      "pass": true,
+      "detail": "status=CONFIRMED"
+    },
+    {
+      "item": "确认后导出成功",
+      "pass": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "item": "④ 参数校验 400 + traceId",
+      "pass": true,
+      "detail": "HTTP 400, message=任务内容不能为空, traceId=d8d1d7cc-4636-449e-9255-bab7605f18f0"
+    },
+    {
+      "item": "任务分页 + 条件查询",
+      "pass": true,
+      "detail": "total=5, pages=1, 返回 5 条"
+    },
+    {
+      "item": "会话创建",
+      "pass": true,
+      "detail": "sessionId=5, memoryId=1:8c9aa731-ea2d-4a75-9d2c-4b77a8e44989"
+    },
+    {
+      "item": "流式对话接口可用",
+      "pass": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "item": "③ 消息历史落库可查",
+      "pass": true,
+      "detail": "total=2, roles=['user', 'assistant'], traceId=2a4d806a-6a23-4af0-a7dd-06cc61668e24"
+    },
+    {
+      "item": "历史会话可恢复上下文",
+      "pass": true,
+      "detail": "回灌 2 条"
+    },
+    {
+      "item": "会话重命名",
+      "pass": true,
+      "detail": "W6 验收会话-改名"
+    },
+    {
+      "item": "会话分页 + 模糊查询",
+      "pass": true,
+      "detail": "total=2"
+    },
+    {
+      "item": "会话逻辑删除后不可见",
+      "pass": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "item": "模板分页列表",
+      "pass": true,
+      "detail": "total=2"
+    },
+    {
+      "item": "模板变量自动解析",
+      "pass": true,
+      "detail": "name=公文要素抽取, variables=['text']"
+    },
+    {
+      "item": "模板渲染替换生效",
+      "pass": true,
+      "detail": "渲染后 97 字"
+    },
+    {
+      "item": "缺变量渲染返回 400",
+      "pass": true,
+      "detail": "HTTP 400, message=缺少模板变量: text"
+    },
+    {
+      "item": "简化 RBAC：普通用户写模板被拒 403",
+      "pass": true,
+      "detail": "HTTP 403, message=该操作仅管理员可执行"
+    },
+    {
+      "item": "LangGraph 三节点跑通（私有模型）",
+      "pass": true,
+      "detail": "节点轨迹=['split', 'compare', 'report']"
+    },
+    {
+      "item": "差异报告产出风险与合规分",
+      "pass": true,
+      "detail": "overallRisk=HIGH, score=10, counts={'HIGH': 3, 'MEDIUM': 0, 'LOW': 0, 'UNKNOWN': 0, 'NONE': 0}"
+    },
+    {
+      "item": "③ MySQL 直查任务与结果",
+      "pass": true,
+      "detail": "tasks/with_draft/confirmed = ['7', '7', '6']"
+    }
+  ]
+}

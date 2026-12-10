@@ -1,65 +1,73 @@
 package com.intern.backed.document;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.jdbc.support.KeyHolder;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.intern.backed.entity.RagDocumentEntity;
+import com.intern.backed.mapper.RagDocumentMapper;
 import org.springframework.stereotype.Repository;
 
-import java.sql.PreparedStatement;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 @Repository
 public class DocumentRepository {
-    private static final RowMapper<RagDocument> MAPPER = (rs, i) -> new RagDocument(
-            rs.getLong("id"), rs.getLong("kb_id"), rs.getString("file_name"),
-            rs.getString("file_type"), rs.getLong("file_size"), rs.getString("status"),
-            rs.getString("error_msg"), rs.getInt("chunk_count"), rs.getLong("uploaded_by"),
-            rs.getTimestamp("created_at").toLocalDateTime());
-    private final JdbcTemplate jdbc;
-    public DocumentRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    private final RagDocumentMapper mapper;
+
+    public DocumentRepository(RagDocumentMapper mapper) {
+        this.mapper = mapper;
     }
+
     public long insert(long kbId, String fileName, String fileType, long fileSize, long uploadedBy) {
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(
-                    "INSERT INTO rag_document(kb_id, file_name, file_type, file_size, status, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)",
-                    // PG 驱动对 RETURN_GENERATED_KEYS 会返回整行，getKey() 遇多列抛异常，须显式指定主键列
-                    new String[]{"id"});
-            ps.setLong(1, kbId);
-            ps.setString(2, fileName);
-            ps.setString(3, fileType);
-            ps.setLong(4, fileSize);
-            ps.setString(5, RagDocument.PROCESSING);
-            ps.setLong(6, uploadedBy);
-            return ps;
-        }, keyHolder);
-        return Objects.requireNonNull(keyHolder.getKey()).longValue();
+        RagDocumentEntity entity = new RagDocumentEntity();
+        entity.setKbId(kbId);
+        entity.setFileName(fileName);
+        entity.setFileType(fileType);
+        entity.setFileSize(fileSize);
+        entity.setStatus(RagDocument.PROCESSING);
+        entity.setUploadedBy(uploadedBy);
+        entity.setChunkCount(0);
+        mapper.insert(entity);
+        return entity.getId();
     }
-    //通过知识库ID查询文档
+
     public List<RagDocument> findByKbId(long kbId) {
-        return jdbc.query("SELECT * FROM rag_document WHERE kb_id = ? ORDER BY id DESC", MAPPER, kbId);
+        return mapper.selectList(Wrappers.<RagDocumentEntity>lambdaQuery()
+                        .eq(RagDocumentEntity::getKbId, kbId)
+                        .orderByDesc(RagDocumentEntity::getId))
+                .stream().map(DocumentRepository::toDomain).toList();
     }
-//通过ID查询文档
+
     public Optional<RagDocument> findById(long id) {
-        return jdbc.query("SELECT * FROM rag_document WHERE id = ?", MAPPER, id).stream().findFirst();
+        return Optional.ofNullable(mapper.selectById(id)).map(DocumentRepository::toDomain);
     }
-//通过ID标记文档为就绪状态
+
     public void markReady(long id, int chunkCount) {
-        jdbc.update("UPDATE rag_document SET status = ?, chunk_count = ?, error_msg = NULL WHERE id = ?",
-                RagDocument.READY, chunkCount, id);
+        RagDocumentEntity entity = new RagDocumentEntity();
+        entity.setId(id);
+        entity.setStatus(RagDocument.READY);
+        entity.setChunkCount(chunkCount);
+        mapper.updateById(entity);
+        // updateById 忽略 null 字段，清空 error_msg 需显式 set null
+        mapper.update(null, Wrappers.<RagDocumentEntity>lambdaUpdate()
+                .eq(RagDocumentEntity::getId, id)
+                .set(RagDocumentEntity::getErrorMsg, null));
     }
-//通过ID标记文档为失败状态
+
     public void markFailed(long id, String errorMsg) {
-        jdbc.update("UPDATE rag_document SET status = ?, error_msg = ? WHERE id = ?",
-                RagDocument.FAILED, errorMsg, id);
+        RagDocumentEntity entity = new RagDocumentEntity();
+        entity.setId(id);
+        entity.setStatus(RagDocument.FAILED);
+        entity.setErrorMsg(errorMsg);
+        mapper.updateById(entity);
     }
-//通过ID删除文档
+
     public void deleteById(long id) {
-        jdbc.update("DELETE FROM rag_document WHERE id = ?", id);
+        mapper.deleteById(id);
+    }
+
+    private static RagDocument toDomain(RagDocumentEntity e) {
+        return new RagDocument(e.getId(), e.getKbId(), e.getFileName(), e.getFileType(),
+                e.getFileSize(), e.getStatus(), e.getErrorMsg(),
+                e.getChunkCount() == null ? 0 : e.getChunkCount(),
+                e.getUploadedBy(), e.getCreatedAt());
     }
 }

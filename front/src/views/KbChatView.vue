@@ -6,6 +6,7 @@ import { api } from '@/utils/api'
 const md = new MarkdownIt()
 
 const messages = ref([])   // { role, content, sources?, retryCount? }
+const sessionId = ref(null)
 const selectedKbIds = ref([])
 const sending = ref(false)
 const question = ref('')
@@ -14,6 +15,22 @@ const loadError = ref('')
 const listRef = ref(null)
 let controller = null
 async function send(question) {
+  // 首轮先建会话，后续追问复用同一 sessionId，消息才会归到同一条历史里
+  if (!sessionId.value) {
+    try {
+      const s = await api('/api/sessions', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: question.slice(0, 30),
+          scene: 'RAG',
+          kbIds: selectedKbIds.value,
+        }),
+      })
+      sessionId.value = s.id
+    } catch (e) {
+      loadError.value = `创建会话失败：${e.message}`
+    }
+  }
   messages.value.push({ role: 'user', content: question })
   // 先 push 一条空 assistant 消息，后续通过数组索引访问 reactive proxy 才能触发视图更新
   messages.value.push({ role: 'assistant', content: '', sources: [], retryCount: 0 })
@@ -28,7 +45,7 @@ async function send(question) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${localStorage.getItem('token')}`, // api() 之外要手动带 token
       },
-      body: JSON.stringify({ question, kbIds: selectedKbIds.value }),
+      body: JSON.stringify({ question, kbIds: selectedKbIds.value, sessionId: sessionId.value }),
       signal: controller.signal
     })
     if (res.status === 401) {
@@ -80,6 +97,11 @@ async function send(question) {
 function stop() {
   controller?.abort()
 }
+function newSession() {
+  sessionId.value = null
+  messages.value = []
+  loadError.value = ''
+}
 function scoreLabel(type) {
   if (type === 'vector') return '向量相似度'
   if (type === 'rerank') return '重排分'
@@ -115,6 +137,8 @@ onMounted(async () => {
     <!-- 顶部：检索范围选择 -->
     <div class="chat-toolbar">
       <h3>知识库问答</h3>
+      <button type="button" class="new-session" @click="newSession">新会话</button>
+      <span v-if="sessionId" class="session-tag">会话 #{{ sessionId }}</span>
       <details class="kb-picker">
         <summary>检索范围：{{ kbNames() }}</summary>
         <div class="kb-options">
@@ -197,6 +221,18 @@ onMounted(async () => {
 }
 .chat-toolbar h3 {
   margin: 0;
+}
+.new-session {
+  padding: 6px 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+}
+.session-tag {
+  font-size: 12px;
+  color: #6b7280;
 }
 
 .kb-picker {

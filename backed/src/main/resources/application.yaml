@@ -10,27 +10,57 @@ spring:
   mvc:
     async:
       request-timeout: 360s
+  # 业务库 MySQL；向量表仍在 PostgreSQL/pgvector（见 rag.pgvector）
   datasource:
-    url: jdbc:postgresql://${PG_HOST:localhost}:${PG_PORT:5432}/${PG_DATABASE:ragdb}
-    username: ${PG_USER:rag}
-    password: ${PG_PASSWORD:rag}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:ragdb}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:rag}
+    password: ${MYSQL_PASSWORD:rag}
   servlet:
     multipart:
       max-file-size: 20MB
       max-request-size: 20MB
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
 langchain4j:
   open-ai:
+    # 私有 vLLM 的 OpenAI 兼容口。vLLM 未开 --api-key 时不校验，
+    # 但客户端要求 api-key 非空，故给本地占位默认值；.env 中不需要任何外部模型 Key。
     streaming-chat-model:
-      api-key: ${DEEPSEEK_API_KEY}
-      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
-      model-name: ${DEEPSEEK_MODEL:deepseek-chat}
+      api-key: ${LLM_API_KEY:local-no-auth}
+      base-url: ${LLM_BASE_URL:http://localhost:8000/v1}
+      model-name: ${LLM_MODEL:Qwen2.5-3B-Instruct-AWQ}
+      # 私有 3B 模型必须显式压低温度：langchain4j 默认 0.7 会让它输出「[3]」这类退化答案
+      temperature: 0.2
+      max-tokens: 1024
       timeout: 5m
     chat-model:
-      api-key: ${DEEPSEEK_API_KEY}
-      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
-      model-name: ${DEEPSEEK_MODEL:deepseek-chat}
+      api-key: ${LLM_API_KEY:local-no-auth}
+      base-url: ${LLM_BASE_URL:http://localhost:8000/v1}
+      model-name: ${LLM_MODEL:Qwen2.5-3B-Instruct-AWQ}
+      temperature: 0.2
+      max-tokens: 1024
       timeout: 60s
 rag:
+  jwt:
+    # 生产/演示环境在 .env 固定该值；留空则每次启动随机生成（重启后需重新登录）
+    secret: ${JWT_SECRET:}
+    ttl-minutes: ${JWT_TTL_MINUTES:720}
   pgvector:
     host: ${PG_HOST:localhost}
     port: ${PG_PORT:5432}
@@ -48,18 +78,29 @@ rag:
   retrieval:
     vector-top-k: 20
     keyword-top-k: 20
-    final-top-k: 5
+    # 私有 3B 模型上下文容量有限，精排后只喂 3 段（DeepSeek 时代用 5 段），减少注意力分散
+    final-top-k: 3
     min-score: 0.3
+    # 精排 top1 达到该分数即判定资料充分，不再让小模型表态（3B 模型误判率高）
+    sufficient-score: 0.5
   rerank:
-    # 百炼 rerank 走 DashScope 原生协议，base-url 只到域名，末尾不能带 /compatible-mode/v1
-    base-url: ${RERANK_BASE_URL:https://ws-tia6fiv8q3ayboeg.cn-beijing.maas.aliyuncs.com}
+    # 默认私有化：TEI 加载 bge-reranker-base，内网无 Key
+    # provider 可选 tei / dashscope / none；dashscope 是公有云对照实现，私有化验收时不要用
+    provider: ${RERANK_PROVIDER:tei}
+    base-url: ${RERANK_BASE_URL:http://localhost:8081}
     api-key: ${QWEN_API_KEY:}
-    model-name: ${RERANK_MODEL:qwen3.7-text-rerank}
+    model-name: ${RERANK_MODEL:bge-reranker-base}
     timeout: 30s
   retry:
     max: 2
+  workflow:
+    # dify = 私有 Dify Workflow 编排（汇报主链路）；langgraph = 本地 langgraph4j 图（对照/降级）
+    engine: ${WORKFLOW_ENGINE:dify}
+  dify:
+    base-url: ${DIFY_BASE_URL:http://localhost/v1}
+    # 私有 Dify 应用级 Key（app- 前缀），属内网凭据，不是外部模型 API Key
+    api-key: ${DIFY_WORKFLOW_API_KEY:}
+    timeout: ${DIFY_TIMEOUT:180s}
 logging:
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId:-}] [%15.15t] %-40.40logger{39} : %m%n"
-
-

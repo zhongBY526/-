@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
-
 /** 公开时间端点：供 HttpTimeTool 演示真实 HTTP 工具调用，刻意不进 AuthInterceptor */
 @RestController
 @RequestMapping("/api/public")

@@ -3,6 +3,7 @@ package com.intern.backed.workflow;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.intern.backed.auth.User;
 import com.intern.backed.common.ForbiddenException;
+import com.intern.backed.common.PageResult;
 import com.intern.backed.dto.WorkflowConfirmRequest;
 import com.intern.backed.dto.WorkflowCreateRequest;
 import com.intern.backed.kb.KbAccessService;
@@ -23,13 +24,13 @@ import java.util.concurrent.Executor;
 @Service
 public class WorkflowService {
     private final WorkflowTaskRepository repository;
-    private final DocWorkflow docWorkflow;
+    private final DocWorkflowEngine docWorkflow;
     private final KbAccessService accessService;
     private final Executor workflowExecutor;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public WorkflowService(WorkflowTaskRepository repository,
-                           DocWorkflow docWorkflow,
+                           @Qualifier("activeWorkflowEngine") DocWorkflowEngine docWorkflow,
                            KbAccessService accessService,
                            @Qualifier("workflowExecutor") Executor workflowExecutor) {
         this.repository = repository;
@@ -69,6 +70,10 @@ public class WorkflowService {
 
     public List<WorkflowTask> list(User user) {
         return repository.listByUser(user.id(), user.isAdmin());
+    }
+
+    public PageResult<WorkflowTask> page(User user, String status, String keyword, long page, long size) {
+        return repository.pageByUser(user.id(), user.isAdmin(), status, keyword, page, size);
     }
 
     public WorkflowTask get(User user, long id) {

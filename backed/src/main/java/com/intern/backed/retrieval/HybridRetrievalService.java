@@ -10,6 +10,7 @@ import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -39,7 +40,7 @@ public class HybridRetrievalService {
     //
     public HybridRetrievalService(EmbeddingStore<TextSegment> embeddingStore,
                                   EmbeddingModel embeddingModel,
-                                  JdbcTemplate jdbc,
+                                  @Qualifier("pgVectorJdbcTemplate") JdbcTemplate jdbc,
                                   ObjectProvider<ScoringModel> scoringModelProvider,
                                   @Value("${rag.retrieval.vector-top-k}") int vectorTopK,
                                   @Value("${rag.retrieval.keyword-top-k}") int keywordTopK,

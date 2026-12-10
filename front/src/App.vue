@@ -16,6 +16,8 @@ async function logout() {
     <router-link to="/kb">知识库管理</router-link>
     <router-link to="/kb/chat">知识库问答</router-link>
     <router-link to="/workflow">公文工作流</router-link>
+    <router-link to="/history">会话历史</router-link>
+    <router-link to="/templates">模板管理</router-link>
     <router-link to="/chat">流式对话</router-link>
     <router-link to="/extract">公文抽取</router-link>
     <span class="nav-spacer"></span>

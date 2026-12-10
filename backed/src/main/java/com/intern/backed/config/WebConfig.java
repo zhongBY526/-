@@ -16,9 +16,11 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        // 只拦截知识库相关新接口，旧的 /api/chat、/api/extract 等保持开放
+        // 业务接口全部要求登录；/api/public/now 是 HTTP 工具演示端点，刻意保持开放
         registry.addInterceptor(authInterceptor)
-                .addPathPatterns("/api/kb/**", "/api/rag/**", "/api/workflow/**", "/api/auth/me", "/api/auth/logout");
+                .addPathPatterns("/api/kb/**", "/api/rag/**", "/api/workflow/**",
+                        "/api/chat/**", "/api/sessions/**", "/api/templates/**",
+                        "/api/contract/**", "/api/auth/me", "/api/auth/logout");
     }
 
     @Override

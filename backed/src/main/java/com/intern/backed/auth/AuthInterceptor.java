@@ -1,9 +1,11 @@
 package com.intern.backed.auth;
 
+import com.intern.backed.common.ForbiddenException;
 import com.intern.backed.common.UnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
@@ -22,6 +24,11 @@ public class AuthInterceptor implements HandlerInterceptor {
         User user = tokenStore.resolve(token);
         if (user == null) {
             throw new UnauthorizedException("未登录或登录已过期");
+        }
+        if (handler instanceof HandlerMethod method
+                && method.hasMethodAnnotation(AdminOnly.class)
+                && !user.isAdmin()) {
+            throw new ForbiddenException("该操作仅管理员可执行");
         }
         UserContext.set(user);
         return true;

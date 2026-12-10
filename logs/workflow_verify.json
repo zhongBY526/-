@@ -12,7 +12,7 @@
   {
     "name": "触发(CHAT)",
     "pass": true,
-    "detail": "id=12"
+    "detail": "id=3"
   },
   {
     "name": "执行完成(CHAT)",
@@ -32,7 +32,7 @@
   {
     "name": "HTTP时间工具调用",
     "pass": true,
-    "detail": "你好！我是公文工作流助手。当前服务器时间：2026年11月26日 16:13:13（经 HTTP 工具获取）。可以让我查"
+    "detail": "你好！我是公文工作流助手。当前服务器时间：2026年12月10日 11:07:04（经 HTTP 工具获取）。可以让我查"
   },
   {
     "name": "未确认导出被拒(409)",
@@ -47,7 +47,7 @@
   {
     "name": "导出Markdown",
     "pass": true,
-    "detail": "263 bytes"
+    "detail": "262 bytes"
   },
   {
     "name": "EXPORTED重复下载",
@@ -57,7 +57,7 @@
   {
     "name": "触发(STATS)",
     "pass": true,
-    "detail": "id=13"
+    "detail": "id=4"
   },
   {
     "name": "执行完成(STATS)",
@@ -77,7 +77,7 @@
   {
     "name": "DB统计工具输出",
     "pass": true,
-    "detail": "知识库统计结果（共 2 个库，22 份文档，260 个分块）：\n- 测试：文档 1 份（就绪 1，失败 0），分块 2\n"
+    "detail": "知识库统计结果（共 1 个库，21 份文档，258 个分块）：\n- 评测-政策法规库：文档 21 份（就绪 21，失败 "
   },
   {
     "name": "人工驳回REJECT",
@@ -102,7 +102,7 @@
   {
     "name": "触发(QA)",
     "pass": true,
-    "detail": "id=14"
+    "detail": "id=5"
   },
   {
     "name": "执行完成(QA)",
@@ -122,12 +122,12 @@
   {
     "name": "QA无答案拒答兜底",
     "pass": true,
-    "detail": "知识库资料不足。现有资料主要涉及党政机关公文处理、行政规范性文件管理及合法性审核等内容，未涉及公司员工年假的审批流程 [1][2][3][4][5]。"
+    "detail": "知识库资料不足"
   },
   {
     "name": "触发(DRAFT)",
     "pass": true,
-    "detail": "id=15"
+    "detail": "id=6"
   },
   {
     "name": "执行完成(DRAFT)",
@@ -152,7 +152,7 @@
   {
     "name": "DRAFT引用来源(文件名+段落)",
     "pass": true,
-    "detail": "5 条"
+    "detail": "3 条"
   },
   {
     "name": "DRAFT导出",

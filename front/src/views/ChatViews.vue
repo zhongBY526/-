@@ -2,8 +2,10 @@
 import { ref ,computed } from 'vue'
 import MarkdownIt  from "markdown-it";
 import DOMPurify from 'dompurify'
+import { api } from '@/utils/api'
 
 const input = ref('')
+const sessionId = ref(null)
 const style = ref('严谨')
 const content = ref('')
 const error = ref('')
@@ -101,13 +103,25 @@ async function send() {
   controller = new AbortController()
   let ended = false
   try {
+    // 首轮建会话，后续追问复用同一 sessionId，消息归到同一条历史
+    if (!sessionId.value) {
+      const s = await api('/api/sessions', {
+        method: 'POST',
+        body: JSON.stringify({ title: input.value.trim().slice(0, 30), scene: 'CHAT' }),
+      })
+      sessionId.value = s.id
+    }
     const response = await fetch('/api/chat/stream', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${localStorage.getItem('token')}`,
+      },
       body: JSON.stringify({
         message: input.value,
         style: style.value,
-        conversationId: conversationId.value
+        conversationId: conversationId.value,
+        sessionId: sessionId.value
       }),
       signal: controller.signal
     })

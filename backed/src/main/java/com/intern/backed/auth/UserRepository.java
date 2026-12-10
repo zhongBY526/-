@@ -1,37 +1,41 @@
 package com.intern.backed.auth;
 
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.intern.backed.entity.UserEntity;
+import com.intern.backed.mapper.UserMapper;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
 @Repository
 public class UserRepository {
-    private static final RowMapper<User> MAPPER = (rs, i) -> new User(
-            rs.getLong("id"),
-            rs.getString("username"),
-            rs.getString("password_hash"),
-            rs.getString("role"),
-            rs.getString("department"));
-    private final JdbcTemplate jdbc;
-    public UserRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    private final UserMapper mapper;
+
+    public UserRepository(UserMapper mapper) {
+        this.mapper = mapper;
     }
 
     public Optional<User> findByUsername(String username) {
-        return jdbc.query("SELECT * FROM users WHERE username = ?", MAPPER, username)
-                .stream().findFirst();
+        UserEntity entity = mapper.selectOne(Wrappers.<UserEntity>lambdaQuery()
+                .eq(UserEntity::getUsername, username));
+        return Optional.ofNullable(entity).map(UserRepository::toDomain);
     }
 
     public boolean existsByUsername(String username) {
-        Integer count = jdbc.queryForObject(
-                "SELECT count(*) FROM users WHERE username = ?", Integer.class, username);
-        return count != null && count > 0;
+        return mapper.exists(Wrappers.<UserEntity>lambdaQuery()
+                .eq(UserEntity::getUsername, username));
     }
 
     public void insert(String username, String passwordHash, String role, String department) {
-        jdbc.update("INSERT INTO users(username, password_hash, role, department) VALUES (?, ?, ?, ?)",
-                username, passwordHash, role, department);
+        UserEntity entity = new UserEntity();
+        entity.setUsername(username);
+        entity.setPasswordHash(passwordHash);
+        entity.setRole(role);
+        entity.setDepartment(department);
+        mapper.insert(entity);
+    }
+
+    private static User toDomain(UserEntity e) {
+        return new User(e.getId(), e.getUsername(), e.getPasswordHash(), e.getRole(), e.getDepartment());
     }
 }

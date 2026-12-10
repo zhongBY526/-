@@ -2,8 +2,11 @@ package com.intern.backed.workflow;
 
 import com.intern.backed.auth.UserContext;
 import com.intern.backed.common.ApiResponse;
+import com.intern.backed.common.PageResult;
 import com.intern.backed.dto.WorkflowConfirmRequest;
 import com.intern.backed.dto.WorkflowCreateRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+@Tag(name = "公文工作流", description = "任务触发、状态机、人工确认、重跑与导出")
 @RestController
 @RequestMapping("/api/workflow")
 public class WorkflowController {
@@ -31,6 +35,17 @@ public class WorkflowController {
     @GetMapping("/tasks")
     public ApiResponse<List<WorkflowTask>> list() {
         return new ApiResponse<>(200, "ok", workflowService.list(UserContext.currentUser()), null);
+    }
+
+    @Operation(summary = "任务分页列表", description = "status 精确筛选 + question 模糊查询；普通用户只看自己的任务")
+    @GetMapping("/tasks/page")
+    public ApiResponse<PageResult<WorkflowTask>> page(
+            @RequestParam(defaultValue = "1") long page,
+            @RequestParam(defaultValue = "10") long size,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword) {
+        return new ApiResponse<>(200, "ok",
+                workflowService.page(UserContext.currentUser(), status, keyword, page, size), null);
     }
 
     /** 前端轮询任务状态（RUNNING→PENDING_CONFIRM/FAILED） */
